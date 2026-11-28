@@ -13,10 +13,10 @@ For the step-by-step setup see [DEPLOYMENT.md](../DEPLOYMENT.md).
 | Domain name | `yourshop.in` | A domain registrar | About ₹600 to ₹1,600 a year |
 | HTTPS certificate | The padlock | Let's Encrypt (installed on the server) | Free |
 | Sign-in | "Sign in with Google" | Google | Free |
-| Payments | Cashfree | Cashfree | A fee on each sale (section 4) |
+| Payments | Cashfree | Cashfree | A fee on each sale (section 5) |
 | Order emails | "Your order shipped" | Resend or Brevo | Free at small volume |
 | Maps and address lookup | Pin on a map, "use my location" | OpenStreetMap services | Free for light use |
-| Page translation | The language picker | Google Translate, in the visitor's browser | Free (see the note in section 6) |
+| Page translation | The language picker | Google Translate, in the visitor's browser | Free (see the note in section 7) |
 | Couriers | Delivery | Shiprocket, Delhivery and similar | Per parcel, paid by you or the customer |
 
 There is **no separate database bill, no per-visitor bill and no SMS bill**: the database runs on the same server, sign-in is Google only, and the shop does not send text messages.
@@ -33,9 +33,51 @@ A "VPS" is a small computer you rent that runs 24 hours a day. You need **Ubuntu
 | **Oracle Cloud "Always Free"** | ARM server | **₹0**, but the free allowance was reported cut to 2 cores and 12 GB in 2026, and idle free servers can be reclaimed | Trying things out | Not a base for a real shop: the terms keep changing |
 | Shared web hosting (for example Hostinger Single) | n/a | Cheap | n/a | **Cannot run this shop** (no Docker, no PostgreSQL, no background worker) |
 
-**My recommendation for launch:** a **Hostinger KVM 2** (or an equivalent 4 to 8 GB VPS in India or Singapore) with the setup in DEPLOYMENT.md. If you are comfortable with Europe's latency and want the lowest bill, Hetzner is the cheapest. Do not run a real shop on a free tier that can be withdrawn.
+**My recommendation when you can spend a little:** a **Hostinger KVM 2** (or an equivalent 4 to 8 GB VPS in India or Singapore) with the setup in DEPLOYMENT.md. If you are comfortable with Europe's latency and want the lowest bill, Hetzner is the cheapest. If you want to pay nothing at the start, read section 3: it is possible, with a plan B.
 
-## 3. What the first year really costs (my estimate)
+## 3. Starting for free: only the domain
+
+Yes, you can launch paying **only for the domain**, and the other pieces are already free (section 1). The server is the one piece that is not free, and the free choices come with real trade-offs. Here is the honest picture.
+
+| Free option | Can it run this shop? | Verdict |
+|---|---|---|
+| **Oracle Cloud "Always Free" server** | **Yes.** It is a real server, which is what the shop needs. Our containers use about 3.5 GB in total. | **The only workable free route**, but fragile (see below) |
+| Render free web service | Technically, but it **goes to sleep after 15 minutes without visitors** and takes about a minute to wake. The shop's background worker (expires unpaid orders, sends emails) cannot run while asleep, and payment webhooks would hit a sleeping server | No for a shop that takes payments |
+| Render free database | Expires after **30 days**, 1 GB, **no backups** | No |
+| Neon free database | 1 GB, sleeps after 5 minutes of quiet, 100 compute-hours a month | Possible for a test, but you would still need somewhere to run the API |
+| Google Cloud free VM (e2-micro) | Only in three **US** regions and very small. The $300 starter credit **expires after 90 days** | No |
+| A PC at home with Cloudflare Tunnel (free) | Yes, for a **pilot**: you pay electricity, and the shop is down whenever the PC or your internet is | Fine for friends-and-family testing, not for a live shop |
+
+### The free route: Oracle Always Free + Cloudflare, step by step
+
+1. **Sign up at Oracle Cloud** and choose your **home region carefully: it cannot be changed later**. For India that means **Mumbai or Hyderabad**. Mumbai is often reported as short of free capacity, so Hyderabad (or Singapore) can be easier. A **credit card (or a debit card that works like one)** is needed for verification: RuPay, prepaid and virtual cards are commonly rejected. You are not charged for Always Free resources.
+2. **Create an ARM server** (shape `VM.Standard.A1.Flex`) with **2 cores and 12 GB** and **Ubuntu 24.04**. Oracle's current allowance was reported cut to this size in 2026 (the old figure of 4 cores and 24 GB appears in many older guides). If Oracle says "out of host capacity", that is a temporary shortage: retry later, or use another region if you can.
+3. **Put your domain on Cloudflare** (free plan: change the nameservers at your domain registrar).
+4. **Use a Cloudflare Tunnel instead of opening web ports.** This avoids Oracle's network and firewall settings completely (Oracle blocks traffic in two places) and hides the server's address. Follow [docs/17-deploy-single-server.md](17-deploy-single-server.md) (the tunnel option) together with [DEPLOYMENT.md](../DEPLOYMENT.md) sections 3 to 7, skipping Nginx and Certbot.
+5. **Photos on Cloudflare R2** (free 10 GB) and **email on Resend or Brevo** (free plans), as in section 6.
+6. **Turn on the nightly backup to R2 before the first real order** (DEPLOYMENT.md section 12). This is your safety net, see the risks below.
+
+I have **not** run this on Oracle's ARM servers: the images the shop uses (Node, PostgreSQL, Valkey) are built for ARM as well as Intel, so it should work, but treat your first deploy as the test.
+
+### The risks of the free route, in plain words
+
+- **Oracle can reclaim a quiet free server.** Oracle's rule: a server counts as idle if, over 7 days, its CPU use stays below 20% most of the time. A small new shop is exactly that. Reports say upgrading the account to **Pay As You Go** stops reclaiming and Oracle's documentation says it still does not charge for Always Free resources, but a forum user reported an unexpected charge after upgrading. If you upgrade, **set a budget alert** and check the billing page.
+- **Free allowances change.** Oracle halved this allowance in 2026. It can change again.
+- **Capacity and sign-up problems** in India (cards, regions) are common.
+- **Support:** there is none for free accounts.
+
+### Your safety net: be able to move in about an hour
+
+Because everything is Docker plus a database dump, moving to any paid server (section 2) takes about an hour: create the new server, run the same setup, restore the newest backup from R2, change the tunnel or DNS. That is why step 6 matters. Keep a paid server in mind as the day-one plan B: a Hostinger or Hetzner server is about ₹650 to ₹1,200 a month.
+
+### A sensible order for a ₹0 start
+
+1. **Now (₹0):** run it locally or on Cloud Shell with the test sign-in and fake payments, add your real products and photos.
+2. **Pilot (₹0):** deploy to the free Oracle server with Cashfree **sandbox** keys. Test every step with friends.
+3. **Launch (domain only):** switch to Cashfree live keys. Payment fees apply only when you actually sell (section 5).
+4. **When orders become steady:** move to a paid server for reliability. You do not have to rebuild anything.
+
+## 4. What the first year really costs (my estimate)
 
 Rough monthly figures in rupees. Assumed exchange rates: about ₹96 to the dollar and about ₹110 to the euro. **These are estimates, not quotes.**
 
@@ -47,7 +89,7 @@ Rough monthly figures in rupees. Assumed exchange rates: about ₹96 to the doll
 
 Capacity: the design targets about 100,000 registered customers on a modest server because most pages are cached and the database is small. That is a design estimate, **not a measured result**. Run a load test before a big campaign.
 
-## 4. Payment fees (Cashfree)
+## 5. Payment fees (Cashfree)
 
 Cashfree charges **per sale**, not per month. As of November 2026, third-party summaries and Cashfree's own pages say:
 
@@ -58,22 +100,22 @@ Cashfree charges **per sale**, not per month. As of November 2026, third-party s
 
 Worked example (card payment, ₹500 order at 1.95% plus GST): fee ₹9.75, GST on fee ₹1.76, total ₹11.51, about **2.3%** of the sale. The same order paid by UPI at 0% costs nothing. The fee is deducted from your settlement. The shop prices already include GST for your customers.
 
-## 5. Email, photos and the free tiers
+## 6. Email, photos and the free tiers
 
 - **Cloudflare R2 (photos):** free forever up to **10 GB** of stored photos and 1 million writes and 10 million reads a month; **no charge for downloads**. Beyond that, **$0.015 per GB a month**. A shop with a few hundred products uses well under 1 GB. You can also skip R2 and keep photos on the server (DEPLOYMENT.md, option B) at the price of backing up the disk.
 - **Resend:** free plan of about **100 emails a day** (about 3,000 a month). **Brevo:** free plan of **300 emails a day**, with a "Sent with Brevo" footer on the free plan. Order emails (confirmed, shipped, delivered, cancelled) are a few per order, so small shops stay free. Confirm the plan limits on their pricing pages.
 - **Cloudflare (optional):** DNS, CDN and Tunnel are free; useful but not required.
 - **Let's Encrypt** certificates are free and renew themselves.
 
-## 6. Language picker: what it costs and its one risk
+## 7. Language picker: what it costs and its one risk
 
 The language picker uses **Google's Website Translator**, which is **free** and runs in the visitor's browser. Nothing is stored in your database. **Risk:** Google announced it no longer supports this widget from 1 October 2026. It still worked when this was built (it was tested in a real browser), but Google could switch it off. If it stops, the picker shows a message and visitors can still use their browser's own "Translate this page". The paid, supported alternative is Google Cloud Translation, which needs code changes and bills per character.
 
-## 7. Other costs that are not hosting
+## 8. Other costs that are not hosting
 
 Not technology, but part of running the shop: FSSAI licence and renewals, GST registration and your accountant, courier charges, packaging, and a lawyer or CA's review of the policy pages. Budget for these separately.
 
-## 8. How to choose, in one minute
+## 9. How to choose, in one minute
 
 1. Buy a **domain** (a `.in` or `.com`).
 2. Rent a **4 to 8 GB VPS in India or Singapore** (Hostinger KVM 2 is the simple choice).
@@ -82,7 +124,7 @@ Not technology, but part of running the shop: FSSAI licence and renewals, GST re
 5. Start with Cashfree **sandbox**, test an order end to end, then go live.
 6. Turn on the **nightly backup** before the first real order, and copy backups off the server.
 
-Starting cost: a domain plus the first server term, roughly **₹1,500 to ₹3,000 up front**, then about **₹900 to ₹1,400 a month** plus payment fees.
+Starting cost with a paid server: a domain plus the first server term, roughly **₹1,500 to ₹3,000 up front**, then about **₹900 to ₹1,400 a month** plus payment fees. Starting cost on the free route: **the domain only** (section 3).
 
 ## Sources (checked November 2026)
 
@@ -93,4 +135,5 @@ Starting cost: a domain plus the first server term, roughly **₹1,500 to ₹3,0
 - Cashfree: [pricing docs](https://www.cashfree.com/docs/help/account/pricing), [payment gateway charges](https://www.cashfree.com/payment-gateway-charges/)
 - Cloudflare R2: [R2 pricing](https://developers.cloudflare.com/r2/pricing)
 - Email: [Resend pricing](https://resend.com/pricing), [Brevo free plan limits](https://help.brevo.com/hc/en-us/articles/208580669)
+- Free-tier facts: [Oracle idle rules and Always Free resources](https://docs.oracle.com/iaas/Content/FreeTier/resourceref.htm), [Oracle upgrade forum thread](https://community.oracle.com/customerconnect/discussion/674112/upgrade-from-alwaysfree-to-payasyougo-to-avoid-deletion-with-an-initial-charge-of-93), [Oracle free VPS from India (card and region notes)](https://dev.to/ashish-codejourney/getting-a-free-oracle-cloud-vps-from-india-the-full-guide-and-the-rupay-wall-nobody-warns-you-4p5o), [Render free tier](https://render.com/docs/free), [Neon free plan limits](https://neon.com/docs/introduction/limits), [Google Cloud free tier](https://docs.cloud.google.com/free)
 - Google Website Translator retirement: [WP Hive report](https://wphive.com/news/google-to-retire-website-translator-widget/)
