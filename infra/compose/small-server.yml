@@ -1,0 +1,27 @@
+# Memory settings for a SMALL server (2 GB of RAM, for example 1 vCPU / 2 GB). Use it together with single.yml:
+#
+#   docker compose -f infra/compose/single.yml -f infra/compose/small-server.yml --env-file /opt/dairy/.env up -d --build
+#
+# scripts/deploy.sh does this for you when you run it as:  SMALL_SERVER=1 ./scripts/deploy.sh
+#
+# Measured: the whole shop uses about 0.6 GB idle and about 1 GB under heavy load, so it fits in 2 GB, but only with a
+# swap file (see DEPLOYMENT.md step 3.5) and a database that is not sized for a bigger machine. These limits stop one
+# piece from eating all the memory. For under 1,000 users they are plenty.
+services:
+  postgres:
+    command: postgres -c shared_buffers=192MB -c effective_cache_size=768MB -c work_mem=4MB -c max_connections=40 -c log_min_duration_statement=500 -c timezone=UTC
+    shm_size: 128m
+    deploy: { resources: { limits: { memory: 640m } } }
+
+  valkey:
+    command: ['valkey-server', '--appendonly', 'yes', '--maxmemory', '96mb', '--maxmemory-policy', 'noeviction']
+    deploy: { resources: { limits: { memory: 160m } } }
+
+  api:
+    deploy: { resources: { limits: { memory: 448m } } }
+
+  worker:
+    deploy: { resources: { limits: { memory: 256m } } }
+
+  web:
+    deploy: { resources: { limits: { memory: 512m } } }

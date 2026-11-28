@@ -122,6 +122,20 @@ Building the shop's images uses more memory than running it, which is why 2 GB s
 
 **A bug the test found, now fixed:** the shop's server calls the API from one address, so under heavy use every visitor shared a single rate limit (300 requests a minute) and pages could come back without products. The API now never throttles the shop's own server, and still limits each visitor by their own address. A test covers it.
 
+### A specific plan checked: Bluehost "NVMe 2" (1 vCPU, 2 GB, 50 GB, ₹198 a month)
+
+You asked about this plan. **It is big enough for under 1,000 users.** I measured the shop with everything (shop, API, database, cache) sharing **one** CPU core: the shop home page handled about **435 requests a second**, a product page about **93**, the API about **417**, with no errors, and memory stayed around **0.8 to 1 GB**. The 1-core build of the shop took about 50 seconds and about 1.4 GB at its peak (warm cache; a first build can take longer), which is why it needs a swap file.
+
+What to settle **before paying**:
+
+1. **Location.** Bluehost's self-managed VPS page lists the **USA, London, Toronto and Amsterdam, and no India location** (a managed-VPS page mentions Mumbai, so ask). A server in Europe or the USA makes every page load and every admin click noticeably slower for Indian visitors (roughly 0.15 to 0.3 seconds extra each time). If you buy it, choose **London or Amsterdam**, the nearest, and put the domain on Cloudflare (free) so images, scripts and styles are served from India. India or Singapore is better when you can get it.
+2. **Root access and Docker:** Bluehost's Docker VPS page promises full root access and a clean server. Confirm that **Ubuntu 24.04** is offered at checkout (the guide uses it).
+3. **The price.** ₹198 a month on a **24-month prepaid term is ₹4,752 today**, and the price I found is **before GST** (so expect roughly ₹5,600 with 18% GST). **It renews at ₹444 a month (plus GST).** Cheaper than a 4 to 8 GB server, but a big prepayment for a shop that has no customers yet.
+4. **Refund.** I only found a 30-day money-back promise on Bluehost's managed-VPS page, **not confirmed for this plan**. Ask support in writing, and **install and test the whole shop in the first week** while you can still cancel.
+5. **Memory is tight.** Use the **small-server settings** (`SMALL_SERVER=1`, see DEPLOYMENT.md) and a **4 GB swap file**. Do not add other programs to the server.
+
+Verdict: **fine for a launch under 1,000 users if the location and refund are acceptable**, and you can move to a bigger or closer server later with a backup and about an hour of work (section 3).
+
 ### What you already have, and what it is used for
 
 - **Domain:** the shop at `yourdomain.in`, the API at `api.yourdomain.in` and the admin at `admin.yourdomain.in` (three names on one domain; Cloudflare's free plan can manage them).

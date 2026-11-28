@@ -4,7 +4,10 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 ENV_FILE="${ENV_FILE:-/opt/dairy/.env}"
-COMPOSE="docker compose -f infra/compose/single.yml --env-file $ENV_FILE"
+# SMALL_SERVER=1 in the .env file (a 2 GB server) adds the lower memory settings from small-server.yml.
+FILES="-f infra/compose/single.yml"
+if [ "$(grep -E '^SMALL_SERVER=' "$ENV_FILE" 2>/dev/null | head -1 | cut -d= -f2-)" = "1" ]; then FILES="$FILES -f infra/compose/small-server.yml"; fi
+COMPOSE="docker compose $FILES --env-file $ENV_FILE"
 
 say() { printf '\n\033[1;32m> %s\033[0m\n' "$*"; }
 

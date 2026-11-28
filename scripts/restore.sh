@@ -10,7 +10,11 @@ set -euo pipefail
 FILE="${1:?usage: restore.sh <backup-file> [--live]}"
 MODE="${2:-}"
 ENV_FILE="${ENV_FILE:-/opt/dairy/.env}"
-COMPOSE="docker compose -f $(dirname "$0")/../infra/compose/single.yml --env-file $ENV_FILE"
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+FILES="-f $ROOT/infra/compose/single.yml"
+# SMALL_SERVER=1 in the .env file (a 2 GB server) keeps the lower memory settings when containers are restarted.
+if [ "$(grep -E '^SMALL_SERVER=' "$ENV_FILE" 2>/dev/null | head -1 | cut -d= -f2-)" = "1" ]; then FILES="$FILES -f $ROOT/infra/compose/small-server.yml"; fi
+COMPOSE="docker compose $FILES --env-file $ENV_FILE"
 get() { grep -E "^$1=" "$ENV_FILE" | head -1 | cut -d= -f2-; }
 USER="$(get POSTGRES_USER)"; DB="$(get POSTGRES_DB)"
 [ -f "/opt/dairy/backups/$FILE" ] || { echo "No such file: /opt/dairy/backups/$FILE"; exit 1; }
