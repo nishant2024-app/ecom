@@ -295,6 +295,8 @@ Every night at 02:00 it dumps the database into `/opt/dairy/backups` (kept 7 day
 /opt/dairy/app/scripts/restore.sh dairy-2026-12-01-0200.dump      # use a real file name from /opt/dairy/backups
 ```
 
+**Site backup from the admin.** The owner can also download a complete copy (database and photos, one zip) from **Settings → Backup**, and restore it with `scripts/restore-site-backup.sh`. See [docs/21-backup-and-restore.md](docs/21-backup-and-restore.md). Keep one of these off the server too.
+
 **Disaster recovery** (server lost): repeat sections 2 to 7 on a new server, download the newest `dairy-*.dump` (and `media-*.tgz`) from R2 into `/opt/dairy/backups`, then `restore.sh <file> --live`.
 
 ---

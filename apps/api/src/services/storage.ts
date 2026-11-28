@@ -1,5 +1,5 @@
-import { DeleteObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
-import { mkdir, rm, writeFile } from 'node:fs/promises';
+import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { Config } from '../config';
 
@@ -8,6 +8,8 @@ export interface Storage {
   kind: 'r2' | 'local';
   put(key: string, body: Buffer, contentType: string): Promise<void>;
   delete(key: string): Promise<void>;
+  /** The stored bytes, or null when the file does not exist (used by backups). */
+  read(key: string): Promise<Buffer | null>;
   url(key: string): string;
   /** Local folder served at /media (local storage only). */
   root?: string;
@@ -34,6 +36,15 @@ export function createStorage(config: Config): Storage {
       async delete(key) {
         await s3.send(new DeleteObjectCommand({ Bucket: config.R2_BUCKET_MEDIA, Key: safeKey(key) }));
       },
+      async read(key) {
+        try {
+          const res = await s3.send(new GetObjectCommand({ Bucket: config.R2_BUCKET_MEDIA, Key: safeKey(key) }));
+          return Buffer.from(await res.Body!.transformToByteArray());
+        } catch (e) {
+          if ((e as { name?: string }).name === 'NoSuchKey') return null;
+          throw e;
+        }
+      },
       url: (key) => `${base}/${key}`,
     };
   }
@@ -53,6 +64,14 @@ export function createStorage(config: Config): Storage {
     },
     async delete(key) {
       await rm(path.join(root, safeKey(key)), { force: true });
+    },
+    async read(key) {
+      try {
+        return await readFile(path.join(root, safeKey(key)));
+      } catch (e) {
+        if ((e as NodeJS.ErrnoException).code === 'ENOENT') return null;
+        throw e;
+      }
     },
     url: (key) => `${base}/${key}`,
   };

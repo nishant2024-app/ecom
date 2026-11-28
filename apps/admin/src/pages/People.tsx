@@ -3,7 +3,7 @@ import type { ColumnDefinition } from 'tabulator-tables';
 import { el } from '../components/cells';
 import { DataTable } from '../components/DataTable';
 import { Btn, Card, Field, Page, StatusBadge, input, td, th } from '../components/ui';
-import { api, ApiError } from '../lib/api';
+import { api, ApiError, download } from '../lib/api';
 import { day, rupees, when, type Money } from '../lib/format';
 
 interface CustomerRow {
@@ -181,6 +181,67 @@ interface StoreDetails {
 }
 
 /** Business details shown in the shop footer, policy pages, packing slips and emails. */
+interface BackupInfo {
+  records: number;
+  photos: number;
+  tables: { name: string; rows: number }[];
+  lastDownload: { at: string } | null;
+}
+
+/** Owner only: download everything (database and photos) as one file. */
+function BackupCard() {
+  const [info, setInfo] = useState<BackupInfo | null>(null);
+  const [state, setState] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const load = () => api<BackupInfo>('/v1/admin/backup').then(setInfo);
+  useEffect(() => {
+    void load();
+  }, []);
+  async function run() {
+    setBusy(true);
+    setState(null);
+    try {
+      await download('/v1/admin/backup/download', 'site-backup.zip');
+      setState({ kind: 'ok', text: 'Backup downloaded. Keep the file somewhere private.' });
+      await load();
+    } catch (e) {
+      setState({ kind: 'error', text: e instanceof ApiError ? (e.problem.detail ?? e.problem.title) : 'Could not create the backup' });
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <Card
+      title="Backup"
+      action={
+        <Btn variant="primary" onClick={() => void run()} disabled={busy}>
+          {busy ? 'Preparing…' : 'Download full backup'}
+        </Btn>
+      }
+    >
+      <p className="text-sm text-ink-2">
+        One file with everything: products, orders, customers, stock, settings and all photos.
+        {info && (
+          <>
+            {' '}
+            Right now that is {info.records.toLocaleString('en-IN')} records and {info.photos} photos.
+          </>
+        )}{' '}
+        {info?.lastDownload ? `Last downloaded ${when(info.lastDownload.at)}.` : 'No backup downloaded yet.'}
+      </p>
+      <p className="mt-2 rounded-3 bg-paper-2 p-3 text-sm">
+        <strong>Keep it private.</strong> The file contains customer names, phone numbers and addresses. Sign-in sessions and secret keys are not included. To restore, see
+        docs/21-backup-and-restore.md.
+      </p>
+      {state && (
+        <p role="status" className={`mt-2 text-sm ${state.kind === 'error' ? 'text-alert' : 'text-forest'}`}>
+          {state.text}
+        </p>
+      )}
+    </Card>
+  );
+}
+
 function StoreDetailsCard({ canEdit }: { canEdit: boolean }) {
   const [form, setForm] = useState<StoreDetails | null>(null);
   const [state, setState] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
@@ -312,6 +373,7 @@ export function SettingsPage({ permissions, meId }: { permissions: string[]; meI
         </p>
       )}
       <StoreDetailsCard canEdit={canSettings} />
+      {canStaff && <BackupCard />}
       <Card title="Shipping zones (longest pincode prefix wins)">
         <div className="space-y-3">
           {zones.map((z, i) => {

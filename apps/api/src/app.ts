@@ -34,6 +34,7 @@ import dashboardRoutes from './routes/admin/dashboard';
 import adminInventoryRoutes from './routes/admin/inventory';
 import adminMeRoutes from './routes/admin/me';
 import adminOrderRoutes from './routes/admin/orders';
+import adminBackupRoutes from './routes/admin/backup';
 import adminPeopleRoutes from './routes/admin/people';
 import devRoutes from './routes/dev';
 import checkoutRoutes from './routes/store/checkout';
@@ -176,6 +177,7 @@ export async function buildApp(deps: AppDeps, opts: { logger?: boolean | object 
       await v1.register(adminCouponRoutes, { prefix: '/admin' });
       await v1.register(adminInventoryRoutes, { prefix: '/admin' });
       await v1.register(adminPeopleRoutes, { prefix: '/admin' });
+      await v1.register(adminBackupRoutes, { prefix: '/admin' });
     },
     { prefix: '/v1' },
   );

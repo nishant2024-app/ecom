@@ -13828,6 +13828,127 @@
           }
         }
       }
+    },
+    "/v1/admin/backup": {
+      "get": {
+        "operationId": "getAdminBackup",
+        "summary": "Backup overview",
+        "tags": [
+          "Admin · Settings"
+        ],
+        "description": "What a backup contains, its approximate size and when the last one was downloaded. Owner only.\n\n**Requires staff sign-in** with the `staff.manage` permission.",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Not signed in, or the access token expired (`AUTH_TOKEN_EXPIRED`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed to do this.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests. Wait for `Retry-After` seconds.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "2XX": {
+            "description": "Success. The body is JSON; the fields of this endpoint are listed in the guides under `docs/api/` (store.md, admin.md, auth.md).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/backup/download": {
+      "get": {
+        "operationId": "getAdminBackupDownload",
+        "summary": "Download a full backup (zip)",
+        "tags": [
+          "Admin · Settings"
+        ],
+        "description": "Streams a zip with every table (one JSON record per line), all product and site photos and a manifest with checksums. Contains customer personal data: owner only, recorded in the audit log. Restore with `pnpm --filter @dairy/api restore-backup`.\n\n**Requires staff sign-in** with the `staff.manage` permission. Limited to 3 requests per minute.",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "application/zip",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "application/zip"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the access token expired (`AUTH_TOKEN_EXPIRED`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed to do this.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests. Wait for `Retry-After` seconds.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "servers": [

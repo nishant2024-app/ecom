@@ -96,7 +96,7 @@ The API's idempotency keys, webhook dedupe and audit log are Postgres tables, so
 
 ## Deployment shape
 
-One Linux server runs Docker Compose (`infra/compose/single.yml`): Postgres, Valkey, a one-shot migration job, API, worker, shop and the admin's static files. Host **Nginx** terminates HTTPS (Let's Encrypt) and routes by hostname; every container port is bound to `127.0.0.1`. Alternatively Cloudflare Tunnel can replace Nginx (`--profile tunnel`). Backups are a nightly `pg_dump` (plus the photo folder when R2 is not used). The full guide is [DEPLOYMENT.md](DEPLOYMENT.md).
+One Linux server runs Docker Compose (`infra/compose/single.yml`): Postgres, Valkey, a one-shot migration job, API, worker, shop and the admin's static files. Host **Nginx** terminates HTTPS (Let's Encrypt) and routes by hostname; every container port is bound to `127.0.0.1`. Alternatively Cloudflare Tunnel can replace Nginx (`--profile tunnel`). Backups are a nightly `pg_dump` (plus the photo folder when R2 is not used), and the owner can download a full zip (database and photos) from the admin ([docs/21](docs/21-backup-and-restore.md)). The full guide is [DEPLOYMENT.md](DEPLOYMENT.md).
 
 This is deliberately small. It comfortably serves thousands of customers a day. The parts scale independently when needed: add API replicas behind Nginx (the API is stateless), move Postgres to a managed service (change `DATABASE_URL`), serve photos from R2/CDN. Nothing in the code has to change for that.
 

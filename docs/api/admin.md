@@ -41,6 +41,8 @@ Staff only (`client: "admin"` sign-in). Each endpoint requires the permission sh
 | GET | `/v1/admin/customers/{id}` | `customers.read` | Addresses and orders |
 | GET | `/v1/admin/store` | `catalog.read` | Store details: shop and legal name, GSTIN, FSSAI, state, address, support phone and email |
 | PUT | `/v1/admin/store` | `settings.write` | Update store details (validates GSTIN, 14-digit FSSAI, phone, email). Shown by `/v1/app-config`, the shop footer and policy pages |
+| GET | `/v1/admin/backup` | `staff.manage` (owner) | What a backup contains: tables with row counts, photo count, excluded tables, last download |
+| GET | `/v1/admin/backup/download` | `staff.manage` (owner) | Streams a zip of every table (NDJSON), all photos and a checksummed manifest. Audited as `backup.download`; 3 per minute; refused for cross-site requests; `Cache-Control: no-store`. Restore: [docs/21](../21-backup-and-restore.md) |
 | GET | `/v1/admin/shipping-zones` | `catalog.read` | Zones |
 | PUT | `/v1/admin/shipping-zones/{code}` | `settings.write` | Update prefixes, fee, free-above, weight rules, delivery days, serviceable |
 | GET / POST | `/v1/admin/staff` | `staff.manage` | Team / invite by Google email with a role |
