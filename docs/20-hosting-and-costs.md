@@ -13,10 +13,10 @@ For the step-by-step setup see [DEPLOYMENT.md](../DEPLOYMENT.md).
 | Domain name | `yourshop.in` | A domain registrar | About ₹600 to ₹1,600 a year |
 | HTTPS certificate | The padlock | Let's Encrypt (installed on the server) | Free |
 | Sign-in | "Sign in with Google" | Google | Free |
-| Payments | Cashfree | Cashfree | A fee on each sale (section 5) |
+| Payments | Cashfree | Cashfree | A fee on each sale (section 6) |
 | Order emails | "Your order shipped" | Resend or Brevo | Free at small volume |
 | Maps and address lookup | Pin on a map, "use my location" | OpenStreetMap services | Free for light use |
-| Page translation | The language picker | Google Translate, in the visitor's browser | Free (see the note in section 7) |
+| Page translation | The language picker | Google Translate, in the visitor's browser | Free (see the note in section 8) |
 | Couriers | Delivery | Shiprocket, Delhivery and similar | Per parcel, paid by you or the customer |
 
 There is **no separate database bill, no per-visitor bill and no SMS bill**: the database runs on the same server, sign-in is Google only, and the shop does not send text messages.
@@ -54,7 +54,7 @@ Yes, you can launch paying **only for the domain**, and the other pieces are alr
 2. **Create an ARM server** (shape `VM.Standard.A1.Flex`) with **2 cores and 12 GB** and **Ubuntu 24.04**. Oracle's current allowance was reported cut to this size in 2026 (the old figure of 4 cores and 24 GB appears in many older guides). If Oracle says "out of host capacity", that is a temporary shortage: retry later, or use another region if you can.
 3. **Put your domain on Cloudflare** (free plan: change the nameservers at your domain registrar).
 4. **Use a Cloudflare Tunnel instead of opening web ports.** This avoids Oracle's network and firewall settings completely (Oracle blocks traffic in two places) and hides the server's address. Follow [docs/17-deploy-single-server.md](17-deploy-single-server.md) (the tunnel option) together with [DEPLOYMENT.md](../DEPLOYMENT.md) sections 3 to 7, skipping Nginx and Certbot.
-5. **Photos on Cloudflare R2** (free 10 GB) and **email on Resend or Brevo** (free plans), as in section 6.
+5. **Photos on Cloudflare R2** (free 10 GB) and **email on Resend or Brevo** (free plans), as in section 7.
 6. **Turn on the nightly backup to R2 before the first real order** (DEPLOYMENT.md section 12). This is your safety net, see the risks below.
 
 I have **not** run this on Oracle's ARM servers: the images the shop uses (Node, PostgreSQL, Valkey) are built for ARM as well as Intel, so it should work, but treat your first deploy as the test.
@@ -74,10 +74,61 @@ Because everything is Docker plus a database dump, moving to any paid server (se
 
 1. **Now (₹0):** run it locally or on Cloud Shell with the test sign-in and fake payments, add your real products and photos.
 2. **Pilot (₹0):** deploy to the free Oracle server with Cashfree **sandbox** keys. Test every step with friends.
-3. **Launch (domain only):** switch to Cashfree live keys. Payment fees apply only when you actually sell (section 5).
+3. **Launch (domain only):** switch to Cashfree live keys. Payment fees apply only when you actually sell (section 6).
 4. **When orders become steady:** move to a paid server for reliability. You do not have to rebuild anything.
 
-## 4. What the first year really costs (my estimate)
+## 4. What size server do you need? (measured)
+
+For **under 1,000 users** the shop needs very little. I measured the real production build (not the development mode) on a machine limited to **2 CPU cores**, with 12 products and test data, load coming from other cores.
+
+**Memory used** (the same pieces you will run: shop, API, database, cache):
+
+| Piece | Idle | After heavy load |
+|---|---|---|
+| Shop (Next.js) | about 150 MB | about 250 to 470 MB |
+| API (Fastify) | about 140 to 190 MB | about 350 MB |
+| PostgreSQL | about 180 MB | about 270 MB |
+| Valkey (cache), admin files | about 10 to 20 MB | about 20 MB |
+| **Total** | **about 0.6 GB** | **about 1 GB** |
+
+The server's own system and Docker add roughly another 0.5 GB.
+
+**Speed with 50 visitors at once, on 2 cores:**
+
+| What | Requests per second | Slowest 1% of requests |
+|---|---|---|
+| Shop home page | about 570 | 0.17 s |
+| Shop product page | about 110 | 0.9 s |
+| Shop product list | about 75 | 1.0 s |
+| API: product catalogue (straight from the database) | about 480 | 0.17 s |
+| API: one product | about 330 | 0.19 s |
+| Any request: errors | 0 | |
+
+**What "1,000 users" means in practice.** Say 1,000 registered customers, 300 of them visit on a busy day, looking at 8 pages each: about 2,400 page views a day. In the busiest hour that is roughly **0.1 requests a second**, against a measured capacity of **75 to 570 a second**. Even a flash sale with 200 shoppers browsing at once fits. Orders (say 50 a day) are a handful of small database writes each.
+
+**So the minimum server is:**
+
+| | Bare minimum | Recommended start | Comfortable |
+|---|---|---|---|
+| CPU | 1 to 2 cores | **2 cores** | 2 to 4 cores |
+| Memory | 2 GB plus 2 GB swap | **4 GB** (Oracle's free server has 12 GB) | 8 GB |
+| Disk | 30 GB | **40 to 50 GB** | 100 GB |
+| System | Ubuntu 24.04 (any recent Linux with Docker works) | | |
+| Location | India (Mumbai, Bangalore, Hyderabad) or Singapore | | |
+
+Building the shop's images uses more memory than running it, which is why 2 GB servers need the swap file in the deployment guide.
+
+**What this test does not prove:** it ran on one machine with fake data and no HTTPS or Nginx in between, it did not load-test the checkout (placing orders), and it was not run on an ARM server such as Oracle's. Real servers differ, so treat these as a good guide and run your own check before a big campaign.
+
+**A bug the test found, now fixed:** the shop's server calls the API from one address, so under heavy use every visitor shared a single rate limit (300 requests a minute) and pages could come back without products. The API now never throttles the shop's own server, and still limits each visitor by their own address. A test covers it.
+
+### What you already have, and what it is used for
+
+- **Domain:** the shop at `yourdomain.in`, the API at `api.yourdomain.in` and the admin at `admin.yourdomain.in` (three names on one domain; Cloudflare's free plan can manage them).
+- **Cashfree account:** you need the **live keys** and to add the webhook address (DEPLOYMENT.md section 9). Start with the sandbox keys.
+- **Google Play Console:** it costs nothing more to host. The future Android app uses **the same API** (`api.yourdomain.in`) and the same Google sign-in client. Play asks for a privacy-policy web address and for an account-deletion option; the shop already has a privacy page and a "Delete my account" button, but check Play's current policy when you submit.
+
+## 5. What the first year really costs (my estimate)
 
 Rough monthly figures in rupees. Assumed exchange rates: about ₹96 to the dollar and about ₹110 to the euro. **These are estimates, not quotes.**
 
@@ -89,7 +140,7 @@ Rough monthly figures in rupees. Assumed exchange rates: about ₹96 to the doll
 
 Capacity: the design targets about 100,000 registered customers on a modest server because most pages are cached and the database is small. That is a design estimate, **not a measured result**. Run a load test before a big campaign.
 
-## 5. Payment fees (Cashfree)
+## 6. Payment fees (Cashfree)
 
 Cashfree charges **per sale**, not per month. As of November 2026, third-party summaries and Cashfree's own pages say:
 
@@ -100,22 +151,22 @@ Cashfree charges **per sale**, not per month. As of November 2026, third-party s
 
 Worked example (card payment, ₹500 order at 1.95% plus GST): fee ₹9.75, GST on fee ₹1.76, total ₹11.51, about **2.3%** of the sale. The same order paid by UPI at 0% costs nothing. The fee is deducted from your settlement. The shop prices already include GST for your customers.
 
-## 6. Email, photos and the free tiers
+## 7. Email, photos and the free tiers
 
 - **Cloudflare R2 (photos):** free forever up to **10 GB** of stored photos and 1 million writes and 10 million reads a month; **no charge for downloads**. Beyond that, **$0.015 per GB a month**. A shop with a few hundred products uses well under 1 GB. You can also skip R2 and keep photos on the server (DEPLOYMENT.md, option B) at the price of backing up the disk.
 - **Resend:** free plan of about **100 emails a day** (about 3,000 a month). **Brevo:** free plan of **300 emails a day**, with a "Sent with Brevo" footer on the free plan. Order emails (confirmed, shipped, delivered, cancelled) are a few per order, so small shops stay free. Confirm the plan limits on their pricing pages.
 - **Cloudflare (optional):** DNS, CDN and Tunnel are free; useful but not required.
 - **Let's Encrypt** certificates are free and renew themselves.
 
-## 7. Language picker: what it costs and its one risk
+## 8. Language picker: what it costs and its one risk
 
 The language picker uses **Google's Website Translator**, which is **free** and runs in the visitor's browser. Nothing is stored in your database. **Risk:** Google announced it no longer supports this widget from 1 October 2026. It still worked when this was built (it was tested in a real browser), but Google could switch it off. If it stops, the picker shows a message and visitors can still use their browser's own "Translate this page". The paid, supported alternative is Google Cloud Translation, which needs code changes and bills per character.
 
-## 8. Other costs that are not hosting
+## 9. Other costs that are not hosting
 
 Not technology, but part of running the shop: FSSAI licence and renewals, GST registration and your accountant, courier charges, packaging, and a lawyer or CA's review of the policy pages. Budget for these separately.
 
-## 9. How to choose, in one minute
+## 10. How to choose, in one minute
 
 1. Buy a **domain** (a `.in` or `.com`).
 2. Rent a **4 to 8 GB VPS in India or Singapore** (Hostinger KVM 2 is the simple choice).

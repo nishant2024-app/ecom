@@ -87,7 +87,7 @@ The API's idempotency keys, webhook dedupe and audit log are Postgres tables, so
 - All input is validated by TypeBox schemas on every route; errors are RFC 9457 `problem+json` and never leak internals.
 - Permissions are checked per route (`config: { auth, permission }`). Staff roles: owner, admin, ops_manager, warehouse, support, content, accountant (`packages/db/src/schema.ts`).
 - Cookies are `httpOnly`, `Secure` and `SameSite`; state-changing cookie requests need the CSRF header. CORS allows only `CORS_ORIGINS`.
-- Rate limits: per user or IP in the API (Valkey), plus per-IP limits in Nginx on the API and sign-in paths.
+- Rate limits: per user or visitor address in the API (Valkey), plus per-IP limits in Nginx on the API and sign-in paths. Calls from the storefront's own server (private address, no `X-Forwarded-For`) are not throttled, so visitors never share one bucket.
 - The API trusts `X-Forwarded-For` (`trustProxy`), so **only the reverse proxy may reach it**: in production the containers listen on `127.0.0.1` and the firewall allows only 22, 80 and 443.
 - The shop sets a strict Content-Security-Policy, HSTS (production), frame and referrer protections (`apps/web/next.config.ts`); the admin gets its headers from Nginx.
 - The API refuses to start in production without Google, signing-key settings, and a valid photo storage setting, and refuses `AUTH_TEST_MODE`. Secrets live only in the server's `.env` file (mode 600) and are never in the repository.

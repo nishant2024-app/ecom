@@ -13,6 +13,7 @@ import { createRequire } from 'node:module';
 import './context';
 import type { AppDeps } from './context';
 import { errorHandler, sendProblem } from './lib/errors';
+import { isInternalCall } from './lib/internal-call';
 import { API_DESCRIPTION, API_TAGS, SCALAR_CONFIGURATION, transformOperation } from './openapi';
 import { MoneySchema, Problem } from './lib/schemas';
 import authPlugin from './plugins/auth';
@@ -100,6 +101,7 @@ export async function buildApp(deps: AppDeps, opts: { logger?: boolean | object 
       max: (req) => (req.method === 'GET' ? 300 : 60),
       timeWindow: '1 minute',
       ...(deps.kv.redis ? { redis: deps.kv.redis } : {}),
+      allowList: (req) => isInternalCall(req),
       keyGenerator: (req) => req.auth?.sub ?? req.ip,
       errorResponseBuilder: (_req, ctx) => ({ statusCode: 429, message: `Retry in ${ctx.after}` }),
     });

@@ -38,8 +38,8 @@ export interface TestApp {
   close: () => Promise<void>;
 }
 
-export async function createTestApp(now = new Date(), payments: PaymentProvider = createMockProvider()): Promise<TestApp> {
-  const config = loadConfig();
+export async function createTestApp(now = new Date(), payments: PaymentProvider = createMockProvider(), env: Record<string, string> = {}): Promise<TestApp> {
+  const config = loadConfig({ ...process.env, ...env });
   const handle = createDb(config.DATABASE_URL, { max: 5, appName: 'test' });
   const emails: Email[] = [];
   const app = await buildApp(
